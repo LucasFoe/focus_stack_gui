@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Stack GUI</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body style="--wails-drop-target: drop;">
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div>
+          <h1>Focus Stack</h1>
+          <span id="version-badge" class="version-badge">Locating focus-stack.exe…</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <label class="theme-picker" title="Theme">
+          <select id="theme-select" aria-label="Theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <button id="btn-history" class="btn btn-small" title="Browse saved stack history">History</button>
+        <button id="btn-help" class="btn btn-small" title="Help & Feature Guide (F1)">? Help</button>
+        <span id="status-pill" class="status-pill idle">Idle</span>
+        <button id="btn-cancel" class="btn btn-danger" disabled>Cancel</button>
+        <button id="btn-run" class="btn btn-primary">Run Stack</button>
+        <button id="btn-exit" class="btn" title="Exit Focus Stack GUI">Exit</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar">
+        <!-- Input -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Input</h2>
+            <span id="file-count" class="muted">0 files</span>
+          </div>
+          <div class="input-row">
+            <input id="input-dir" type="text" placeholder="work" />
+            <button id="btn-browse-input" class="btn btn-small" title="Browse folder">Browse</button>
+          </div>
+          <div class="row-actions">
+            <div class="filter-pills" id="filter-pills">
+              <button data-filter="tif" class="pill active">*.tif</button>
+              <button data-filter="jpg" class="pill">*.jpg</button>
+              <button data-filter="png" class="pill">*.png</button>
+              <button data-filter="all" class="pill">All</button>
+            </div>
+            <div class="icon-actions">
+              <button id="btn-refresh" class="btn btn-small" title="Rescan input folder">Refresh</button>
+              <button id="btn-open-input" class="btn btn-small" title="Open input folder">Open</button>
+              <button id="btn-clear-work" class="btn btn-small btn-danger-outline" title="Delete files in input and r/">Clear</button>
+            </div>
+          </div>
+          <ul id="file-list" class="file-list" style="--wails-drop-target: drop;">
+            <li class="file-empty">Drop images here or click Refresh</li>
+          </ul>
+          <label class="checkbox-label mt-6" title="Delete existing files in input folder and r/ before importing dropped images">
+            <input id="clear-on-drop" type="checkbox" checked />
+            <span>Clear old images on drop</span>
+          </label>
+        </section>
+
+        <!-- Output -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Output</h2>
+            <button id="btn-open-output-dir" class="btn btn-link">Open Folder</button>
+          </div>
+          <label class="field-label">Stacked output path</label>
+          <div class="input-row">
+            <input id="output-path" type="text" />
+            <button id="btn-browse-output" class="btn btn-small">…</button>
+          </div>
+          <div class="toggle-path">
+            <label class="checkbox-label">
+              <input id="enable-3dview" type="checkbox" checked />
+              <span>3D view</span>
+            </label>
+            <input id="view3d-path" type="text" />
+          </div>
+          <div class="toggle-path">
+            <label class="checkbox-label">
+              <input id="enable-depth" type="checkbox" checked />
+              <span>Depth map</span>
+            </label>
+            <input id="depth-path" type="text" />
+          </div>
+        </section>
+
+        <!-- Main Parameters -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>Stack Settings</h2>
+            <button id="btn-reset-defaults" class="btn btn-link" title="Restore aaatif.cmd defaults">Defaults</button>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="consistency">Consistency (0–2)</label>
+              <input id="consistency" type="number" min="0" max="2" step="1" value="2" />
+            </div>
+            <div class="field">
+              <label for="denoise">Denoise</label>
+              <input id="denoise" type="number" min="0" max="20" step="0.5" value="2" />
+            </div>
+            <div class="field">
+              <label for="depth-threshold">Depth threshold</label>
+              <input id="depth-threshold" type="number" min="0" max="255" step="1" value="110" />
+            </div>
+            <div class="field">
+              <label for="halo-radius">Halo radius</label>
+              <input id="halo-radius" type="number" min="0" max="200" step="1" value="20" />
+            </div>
+          </div>
+          <div class="checkbox-grid">
+            <label class="checkbox-label"><input id="no-whitebalance" type="checkbox" checked /><span>No white balance</span></label>
+            <label class="checkbox-label"><input id="verbose" type="checkbox" checked /><span>Verbose log</span></label>
+          </div>
+        </section>
+
+        <!-- Image Correction (Microscopy post-processing) -->
+        <details class="panel advanced-panel" open>
+          <summary>Image Correction</summary>
+          <div class="advanced-body">
+            <div class="checkbox-grid">
+              <label class="checkbox-label"><input id="corr-auto-levels" type="checkbox" /><span>Auto levels</span></label>
+              <label class="checkbox-label"><input id="corr-auto-wb" type="checkbox" /><span>Auto WB</span></label>
+            </div>
+            <div class="wb-row mt-6">
+              <button id="btn-pick-wb" class="btn btn-small" title="Click a neutral/colorless spot in the preview image for white balance">Pick WB</button>
+              <span id="wb-swatch" class="wb-swatch hidden" title="Sampled neutral point"></span>
+              <span id="wb-status" class="muted">No spot picked</span>
+              <button id="btn-clear-wb" class="btn btn-link hidden">Clear</button>
+            </div>
+            <div class="grid-2 mt-6">
+              <div class="field">
+                <label for="corr-exposure">Exposure (<span id="lbl-exposure">0</span>)</label>
+                <input id="corr-exposure" type="range" min="-50" max="50" step="1" value="0" />
+              </div>
+              <div class="field">
+                <label for="corr-contrast">Contrast (<span id="lbl-contrast">0</span>)</label>
+                <input id="corr-contrast" type="range" min="-50" max="50" step="1" value="0" />
+              </div>
+              <div class="field">
+                <label for="corr-highlights">Highlights / Lichter (<span id="lbl-highlights">0</span>)</label>
+                <input id="corr-highlights" type="range" min="-100" max="100" step="1" value="0" />
+              </div>
+              <div class="field">
+                <label for="corr-gamma">Gamma (<span id="lbl-gamma">1.00</span>)</label>
+                <input id="corr-gamma" type="range" min="0.5" max="2.5" step="0.05" value="1.0" />
+              </div>
+              <div class="field">
+                <label for="corr-saturation">Saturation (<span id="lbl-saturation">0</span>)</label>
+                <input id="corr-saturation" type="range" min="-50" max="50" step="1" value="0" />
+              </div>
+              <div class="field">
+                <label for="corr-temp">Warm/Cool (<span id="lbl-temp">0</span>)</label>
+                <input id="corr-temp" type="range" min="-50" max="50" step="1" value="0" />
+              </div>
+              <div class="field">
+                <label for="corr-sharpen">Sharpen (<span id="lbl-sharpen">0</span>)</label>
+                <input id="corr-sharpen" type="range" min="0" max="100" step="5" value="0" />
+              </div>
+            </div>
+            <label class="checkbox-label mt-6" title="Automatically show corrected preview after stacking completes">
+              <input id="corr-auto-finish" type="checkbox" />
+              <span>Auto-preview after stack</span>
+            </label>
+            <div class="row-actions mt-6">
+              <button id="btn-corr-reset" class="btn btn-small">Reset</button>
+              <div class="icon-actions">
+                <button id="btn-corr-save" class="btn btn-small btn-primary">Save Copy</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Advanced Options -->
+        <details class="panel advanced-panel">
+          <summary>Advanced Options</summary>
+          <div class="advanced-body">
+            <h3>Alignment</h3>
+            <div class="checkbox-grid">
+              <label class="checkbox-label"><input id="no-align" type="checkbox" /><span>No align</span></label>
+              <label class="checkbox-label"><input id="no-contrast" type="checkbox" /><span>No contrast</span></label>
+              <label class="checkbox-label"><input id="no-transform" type="checkbox" /><span>No transform</span></label>
+              <label class="checkbox-label"><input id="global-align" type="checkbox" /><span>Global align</span></label>
+              <label class="checkbox-label"><input id="full-res-align" type="checkbox" /><span>Full-res align</span></label>
+              <label class="checkbox-label"><input id="align-only" type="checkbox" /><span>Align only</span></label>
+              <label class="checkbox-label"><input id="align-keep-size" type="checkbox" /><span>Keep size</span></label>
+            </div>
+            <div class="field mt-6">
+              <label for="reference">Reference index (blank = middle)</label>
+              <input id="reference" type="text" placeholder="auto" />
+            </div>
+
+            <h3>Depth Map &amp; Output</h3>
+            <div class="grid-2">
+              <div class="field">
+                <label for="depth-smooth-xy">Smooth XY</label>
+                <input id="depth-smooth-xy" type="number" min="0" max="200" value="20" />
+              </div>
+              <div class="field">
+                <label for="depth-smooth-z">Smooth Z</label>
+                <input id="depth-smooth-z" type="number" min="0" max="200" value="40" />
+              </div>
+              <div class="field">
+                <label for="remove-bg">Remove BG</label>
+                <input id="remove-bg" type="number" min="-255" max="255" value="0" />
+              </div>
+              <div class="field">
+                <label for="jpg-quality">JPG quality</label>
+                <input id="jpg-quality" type="number" min="1" max="100" value="95" />
+              </div>
+            </div>
+            <div class="field mt-6">
+              <label for="view3d-point">3D viewpoint (x:y:z:zscale)</label>
+              <input id="view3d-point" type="text" value="1:1:1:2" />
+            </div>
+            <div class="checkbox-grid mt-6">
+              <label class="checkbox-label"><input id="no-crop" type="checkbox" /><span>No crop</span></label>
+              <label class="checkbox-label"><input id="save-steps" type="checkbox" /><span>Save steps</span></label>
+            </div>
+
+            <h3>Performance</h3>
+            <div class="grid-2">
+              <div class="field">
+                <label for="threads">Threads (0 = auto)</label>
+                <input id="threads" type="number" min="0" max="128" value="0" />
+              </div>
+              <div class="field">
+                <label for="batch-size">Batch size</label>
+                <input id="batch-size" type="number" min="1" max="64" value="8" />
+              </div>
+            </div>
+            <div class="checkbox-grid mt-6">
+              <label class="checkbox-label"><input id="no-opencl" type="checkbox" /><span>Disable OpenCL</span></label>
+            </div>
+          </div>
+        </details>
+      </aside>
+
+      <main class="main-area">
+        <!-- Preview Area -->
+        <section class="preview-card">
+          <div class="preview-toolbar">
+            <div class="tabs" id="preview-tabs">
+              <button class="tab active" data-tab="output">Output</button>
+              <button class="tab" data-tab="input">Input</button>
+              <button class="tab" data-tab="view3d">3D View</button>
+              <button class="tab" data-tab="depth">Depth Map</button>
+            </div>
+            <div class="viewer-controls">
+              <button id="btn-compare" class="btn btn-small hidden" title="Toggle between original and corrected image">Corrected</button>
+              <button id="btn-zoom-out" class="btn btn-small" title="Zoom out (-)">−</button>
+              <span id="zoom-label" class="muted">Fit</span>
+              <button id="btn-zoom-in" class="btn btn-small" title="Zoom in (+)">+</button>
+              <button id="btn-zoom-fit" class="btn btn-small">Fit</button>
+              <button id="btn-zoom-100" class="btn btn-small">100%</button>
+              <button id="btn-copy-preview" class="btn btn-small" title="Copy current image file to clipboard (Ctrl+C)">Copy</button>
+              <button id="btn-rename-preview" class="btn btn-small" title="Rename the displayed output image">Rename</button>
+              <button id="btn-open-preview" class="btn btn-small">Open File</button>
+              <button id="btn-viewer-cfg" class="btn btn-small" title="Configure external image viewer & parameters">Viewer</button>
+            </div>
+          </div>
+          <div id="input-nav" class="input-nav hidden">
+            <button id="btn-input-prev" class="btn btn-small" title="Previous input image (Left Arrow)">◀ Prev</button>
+            <input id="input-scrubber" type="range" min="0" max="0" value="0" />
+            <button id="btn-input-next" class="btn btn-small" title="Next input image (Right Arrow)">Next ▶</button>
+            <span id="input-nav-label" class="muted input-nav-label">0 / 0</span>
+          </div>
+          <div id="viewer" class="viewer">
+            <div id="viewer-empty" class="viewer-empty">No image generated yet for this tab.</div>
+            <img id="viewer-img" class="viewer-img hidden" alt="Preview" draggable="false" />
+          </div>
+        </section>
+
+        <!-- Command & Log Console -->
+        <section class="console-card">
+          <div class="cmd-bar">
+            <span class="cmd-prefix">$</span>
+            <code id="cmd-preview" class="cmd-text"></code>
+            <button id="btn-copy-cmd" class="btn btn-small">Copy</button>
+          </div>
+          <div class="log-header">
+            <span>Output Log</span>
+            <button id="btn-clear-log" class="btn btn-link">Clear</button>
+          </div>
+          <pre id="log-output" class="log-output"></pre>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Drop overlay -->
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div class="drop-overlay-card">
+      <strong>Drop images or a folder</strong>
+      <span id="drop-overlay-hint">Old images will be cleared first</span>
+    </div>
+  </div>
+
+  <!-- History Browser Modal -->
+  <div id="history-modal" class="modal hidden">
+    <div class="modal-card history-modal-card">
+      <div class="help-header">
+        <h3>Stack History (<code>history/</code>)</h3>
+        <div class="icon-actions">
+          <button id="btn-history-open-root" class="btn btn-small">Open Folder</button>
+          <button id="btn-history-refresh" class="btn btn-small">Refresh</button>
+          <button id="btn-history-close" class="btn btn-small">Close</button>
+        </div>
+      </div>
+      <div id="history-list" class="history-list">
+        <div class="file-empty">No history entries yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div id="help-modal" class="modal hidden">
+    <div class="modal-card help-modal-card">
+      <div class="help-header">
+        <h3>Focus Stack GUI — Feature Guide</h3>
+        <button id="btn-help-close" class="btn btn-small">Close</button>
+      </div>
+      <div class="help-body">
+        <section>
+          <h4>Quick Workflow</h4>
+          <ol>
+            <li><strong>Drag &amp; drop</strong> your image stack (<code>.tif</code>, <code>.jpg</code>, <code>.png</code>) or a folder onto the window.</li>
+            <li>Click <strong>Run Stack</strong> to merge the stack with <code>focus-stack.exe</code>.</li>
+            <li>Tune the result in <strong>Image Correction</strong> (live preview updates automatically).</li>
+            <li>Hold &amp; drag <strong>Drag Out</strong> to move the image to another app, or click <strong>Save Copy</strong> / <strong>Open File</strong>.</li>
+          </ol>
+        </section>
+
+        <section>
+          <h4>Input &amp; Drag-and-Drop</h4>
+          <ul>
+            <li><strong>Filter pills</strong> (<code>*.tif</code>, <code>*.jpg</code>, <code>*.png</code>, <code>All</code>): choose which files in the input folder are stacked. Auto-switches when you drop files.</li>
+            <li><strong>Clear old images on drop</strong> (on by default): deletes previous files in the input folder and its <code>r/</code> subfolder before importing the new drop. Uncheck to append instead.</li>
+            <li><strong>Refresh / Open / Clear</strong>: rescan the folder, open it in Explorer, or manually delete old files (with confirmation).</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>Stack Settings (defaults match <code>aaatif.cmd</code>)</h4>
+          <ul>
+            <li><strong>Consistency (0–2)</strong>: neighbour pixel consistency filter; higher reduces artifacts.</li>
+            <li><strong>Denoise</strong>: merged image denoise strength (default <code>2</code>).</li>
+            <li><strong>Depth threshold</strong>: accepts depth points 0–255 (default <code>110</code>).</li>
+            <li><strong>Halo radius</strong>: removes halo effects from depth map (default <code>20</code>).</li>
+            <li><strong>No white balance</strong>: keeps original colors during stacking (enabled by default).</li>
+            <li><strong>Verbose log</strong>: streams detailed step-by-step progress into the bottom console.</li>
+            <li><strong>Advanced Options</strong>: alignment (<code>--no-align</code>, <code>--global-align</code>, <code>--full-resolution-align</code>, <code>--reference</code>), depth-map smoothing, background removal, 3D viewpoint, JPG quality, crop, save steps, threads, batch size, and OpenCL toggle.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>Image Correction (live preview)</h4>
+          <ul>
+            <li>Moving any slider or toggling a checkbox updates the preview automatically while keeping your zoom and pan position.</li>
+            <li><strong>Pick WB</strong> (interactive white balance): click <strong>Pick WB</strong>, then click a neutral/colorless spot in the image. Pure black or clipped white spots are rejected with an inline error so you can immediately pick another spot.</li>
+            <li><strong>Auto WB / Auto levels</strong>: gray-world white balance and 0.5%–99.5% luminance stretch for hazy microscopy stacks.</li>
+            <li><strong>Highlights / Lichter (-100 to +100)</strong>: Photoshop-style highlight recovery/lift using a smooth luminance mask that leaves shadows untouched.</li>
+            <li><strong>Exposure, Contrast, Gamma, Saturation, Warm/Cool, Sharpen</strong>: fine-tune brightness, shadow detail, color, and crispness after denoising.</li>
+            <li><strong>Corrected / Original</strong>: toggle between the adjusted preview and the raw stacked output.</li>
+            <li><strong>Save Copy</strong>: renders and saves the corrected image at full resolution as <code>&lt;output&gt;_corrected.jpg</code> (or <code>.png</code>).</li>
+            <li><strong>Auto-preview after stack</strong>: automatically applies your current correction settings when stacking finishes.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>Preview, Zoom &amp; Drag Out</h4>
+          <ul>
+            <li><strong>Tabs</strong>: switch between <code>Output</code>, <code>3D View</code>, and <code>Depth Map</code>.</li>
+            <li><strong>Zoom</strong>: use <strong>−</strong> / <strong>+</strong> buttons, mouse wheel, <strong>Fit</strong>, <strong>100%</strong>, or keyboard shortcuts (<code>+</code>, <code>-</code>, <code>0</code>).</li>
+            <li><strong>Pan</strong>: when zoomed in, click and drag inside the image (when Pick WB is not active).</li>
+            <li><strong>Drag Out</strong>: drag the image directly in <strong>Fit</strong> mode (or hold <strong>Shift</strong>/<strong>Ctrl</strong> and drag when zoomed in) to drop the file into Explorer, Photoshop, IrfanView, email, or another app.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>History &amp; Saved Settings</h4>
+          <ul>
+            <li><strong>Image corrections auto-save</strong>: your latest sliders, toggles, and picked WB spot are automatically reloaded on restart.</li>
+            <li><strong>History browser</strong>: click <strong>History</strong> in the top bar to browse completed stacks stored in the local <code>history/</code> folder (with thumbnails, metadata, <strong>Load</strong>, <strong>Folder</strong>, and <strong>Remove</strong>).</li>
+          </ul>
+        </section>
+
+        <section>
+          <h4>External Viewer INI &amp; Window Controls</h4>
+          <ul>
+            <li><strong>Open File / INI</strong>: opens the current image with the Windows default viewer, or with <code>external_viewer=</code> configured in <code>focus-stack-gui.ini</code> (changes apply immediately).</li>
+            <li><strong>Theme</strong>: top-bar dropdown (<code>System</code>, <code>Light</code>, <code>Dark</code>). Defaults to your Windows theme and updates live.</li>
+            <li><strong>Cancel / Exit</strong>: <strong>Cancel</strong> stops a running stack job; <strong>Exit</strong> (or <strong>×</strong> / <code>Alt+F4</code>) closes the application.</li>
+            <li><strong>Shortcuts</strong>: <code>F1</code> opens Help, <code>Esc</code> closes Help/modals or exits Pick WB mode.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Viewer Modal -->
+  <div id="viewer-modal" class="modal hidden">
+    <div class="modal-card" style="width: min(520px, 92vw);">
+      <h3>External Image Viewer</h3>
+      <p>Saved in <code>focus-stack-gui.ini</code>. Leave the path empty to use the Windows default viewer.</p>
+      <div class="field">
+        <label for="viewer-path">Executable path</label>
+        <div class="input-row">
+          <input id="viewer-path" type="text" placeholder="C:\Program Files\IrfanView\i_view64.exe" />
+          <button id="btn-viewer-browse" class="btn btn-small">Browse</button>
+        </div>
+      </div>
+      <div class="field mt-6">
+        <label for="viewer-args">Command line parameters (use <code>{file}</code> placeholder, or leave out to append path)</label>
+        <input id="viewer-args" type="text" placeholder='/one "{file}"' />
+      </div>
+      <div class="modal-actions mt-6" style="justify-content: space-between;">
+        <button id="btn-viewer-edit-ini" class="btn btn-small">Edit INI</button>
+        <div class="icon-actions">
+          <button id="btn-viewer-clear" class="btn btn-small">Clear</button>
+          <button id="btn-viewer-cancel" class="btn btn-small">Cancel</button>
+          <button id="btn-viewer-save" class="btn btn-small btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rename Output Image Modal -->
+  <div id="rename-modal" class="modal hidden">
+    <div class="modal-card" style="width: min(460px, 92vw);">
+      <h3>Rename Output Image</h3>
+      <p id="rename-current" class="muted" style="word-break: break-all;"></p>
+      <div class="field">
+        <label for="rename-input">New filename (extension is kept if omitted)</label>
+        <input id="rename-input" type="text" placeholder="output.jpg" />
+      </div>
+      <div id="rename-error" class="wb-error mt-6 hidden" style="font-size: 12px;"></div>
+      <div class="modal-actions mt-6">
+        <button id="btn-rename-cancel" class="btn btn-small">Cancel</button>
+        <button id="btn-rename-save" class="btn btn-small btn-primary">Rename</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal for Clear Work -->
+  <div id="confirm-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Clear work folder?</h3>
+      <p id="confirm-text">This permanently deletes all files in the input folder and its <code>r/</code> subfolder.</p>
+      <div class="modal-actions">
+        <button id="btn-confirm-cancel" class="btn">Cancel</button>
+        <button id="btn-confirm-delete" class="btn btn-danger">Delete Files</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
